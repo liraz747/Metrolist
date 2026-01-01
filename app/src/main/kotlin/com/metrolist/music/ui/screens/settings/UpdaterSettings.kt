@@ -38,6 +38,16 @@ import com.metrolist.music.utils.rememberPreference
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import com.metrolist.music.BuildConfig
+import com.metrolist.music.ui.component.UpdateDownloadDialog
+import com.metrolist.music.utils.AppUpdateManager
+import com.metrolist.music.utils.UpdateState
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,6 +79,50 @@ fun UpdaterScreen(
         )
 
         Spacer(Modifier.height(4.dp))
+
+        var showUpdateDialog by remember { mutableStateOf(false) }
+        val latestVersionName by remember { mutableStateOf(BuildConfig.VERSION_NAME) } // Logic to be handled by AppUpdateManager UI state
+        
+        if (showUpdateDialog) {
+            UpdateDownloadDialog(
+                latestVersion = AppUpdateManager.updateState.collectAsState().value.let { state ->
+                     (state as? UpdateState.Available)?.versionName ?: BuildConfig.VERSION_NAME 
+                },
+                onDismiss = { showUpdateDialog = false }
+            )
+        }
+
+        val coroutineScope = rememberCoroutineScope() // Use properly remembered scope
+
+        Material3SettingsGroup(
+            items = buildList {
+                add(
+                    Material3SettingsItem(
+                        title = { Text(stringResource(R.string.check_for_updates_now)) },
+                        icon = painterResource(R.drawable.update),
+                        trailingContent = {
+                            if (checkForUpdates) {
+                                Text(
+                                    text = if (latestVersionName != BuildConfig.VERSION_NAME) stringResource(R.string.update_available_title) else stringResource(R.string.up_to_date),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        },
+                        onClick = {
+                             AppUpdateManager.resetState() // Ensure clean state
+                             // Launch update check
+                             coroutineScope.launch {
+                                 AppUpdateManager.checkForUpdate()
+                                 showUpdateDialog = true
+                             }
+                        }
+                    )
+                )
+            }
+        )
+
+        Spacer(Modifier.height(16.dp))
 
         Material3SettingsGroup(
             items = buildList {

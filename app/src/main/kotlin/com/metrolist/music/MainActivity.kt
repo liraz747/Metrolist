@@ -206,6 +206,9 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Locale
 import javax.inject.Inject
+import com.metrolist.music.ui.component.UpdateDownloadDialog
+import com.metrolist.music.utils.AppUpdateManager
+import com.metrolist.music.utils.UpdateState
 import kotlin.time.Duration.Companion.days
 
 @Suppress("DEPRECATION", "ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -334,44 +337,65 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
-        setContent {
-            val checkForUpdates by rememberPreference(CheckForUpdatesKey, defaultValue = true)
+            setContent {
+                var showUpdateDialog by remember { mutableStateOf(false) }
+                val latestVersionNameState by remember { mutableStateOf(BuildConfig.VERSION_NAME) }
 
-            LaunchedEffect(checkForUpdates) {
-                if (checkForUpdates) {
-                    withContext(Dispatchers.IO) {
-                        if (System.currentTimeMillis() - Updater.lastCheckTime > 1.days.inWholeMilliseconds) {
-                            val updatesEnabled = dataStore.get(CheckForUpdatesKey, true)
-                            val notifEnabled = dataStore.get(UpdateNotificationsEnabledKey, true)
-                            if (!updatesEnabled) return@withContext
-                            Updater.getLatestVersionName().onSuccess {
-                                latestVersionName = it
-                                if (it != BuildConfig.VERSION_NAME && notifEnabled) {
-                                    val downloadUrl = Updater.getLatestDownloadUrl()
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl))
+                // Handle update intent
+                LaunchedEffect(Unit) {
+                    if (intent?.action == ACTION_UPDATE) {
+                        showUpdateDialog = true
+                    }
+                }
+                
+                if (showUpdateDialog) {
+                    val updateState by AppUpdateManager.updateState.collectAsState()
+                    UpdateDownloadDialog(
+                        latestVersion = (updateState as? UpdateState.Available)?.versionName ?: latestVersionName,
+                        onDismiss = { showUpdateDialog = false }
+                    )
+                }
 
-                                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                                        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
-                                    val pending = PendingIntent.getActivity(this@MainActivity, 1001, intent, flags)
+                val checkForUpdates by rememberPreference(CheckForUpdatesKey, defaultValue = true)
 
-                                    val notif = NotificationCompat.Builder(this@MainActivity, "updates")
-                                        .setSmallIcon(R.drawable.update)
-                                        .setContentTitle(getString(R.string.update_available_title))
-                                        .setContentText(it)
-                                        .setContentIntent(pending)
-                                        .setAutoCancel(true)
-                                        .build()
-                                    NotificationManagerCompat.from(this@MainActivity).notify(1001, notif)
+                LaunchedEffect(checkForUpdates) {
+                    if (checkForUpdates) {
+                        withContext(Dispatchers.IO) {
+                            if (System.currentTimeMillis() - Updater.lastCheckTime > 1.days.inWholeMilliseconds) {
+                                val updatesEnabled = dataStore.get(CheckForUpdatesKey, true)
+                                val notifEnabled = dataStore.get(UpdateNotificationsEnabledKey, true)
+                                if (!updatesEnabled) return@withContext
+                                
+                                AppUpdateManager.checkForUpdate().onSuccess { releaseInfo ->
+                                    latestVersionName = releaseInfo.versionName
+                                    if (releaseInfo.versionName != BuildConfig.VERSION_NAME && notifEnabled) {
+                                        val intent = Intent(this@MainActivity, MainActivity::class.java).apply {
+                                            action = ACTION_UPDATE
+                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                        }
+
+                                        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                                            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+                                        val pending = PendingIntent.getActivity(this@MainActivity, 1001, intent, flags)
+
+                                        val notif = NotificationCompat.Builder(this@MainActivity, "updates")
+                                            .setSmallIcon(R.drawable.update)
+                                            .setContentTitle(getString(R.string.update_available_title))
+                                            .setContentText(releaseInfo.versionName)
+                                            .setContentIntent(pending)
+                                            .setAutoCancel(true)
+                                            .build()
+                                        NotificationManagerCompat.from(this@MainActivity).notify(1001, notif)
+                                    }
                                 }
                             }
                         }
+                    } else {
+                        // when the user disables updates, reset to the current version
+                        // to trick the app into thinking it's on the latest version
+                        latestVersionName = BuildConfig.VERSION_NAME
                     }
-                } else {
-                    // when the user disables updates, reset to the current version
-                    // to trick the app into thinking it's on the latest version
-                    latestVersionName = BuildConfig.VERSION_NAME
                 }
-            }
 
             val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
             val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
@@ -1161,6 +1185,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_SEARCH = "com.metrolist.music.action.SEARCH"
         const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
+        const val ACTION_UPDATE = "com.metrolist.music.action.UPDATE"
     }
 }
 

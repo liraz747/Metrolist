@@ -341,4 +341,26 @@
     <string name="new_version_available">New version available</string>
     <string name="translation_models">Translation Models</string>
     <string name="clear_translation_models">Clear translation models</string>
+
+    <!-- In-app update -->
+    <string name="update_available_title">Update Available</string>
+    <string name="current_version_label">Current</string>
+    <string name="latest_version_label">Latest</string>
+    <string name="changelog">Changelog</string>
+    <string name="download">Download</string>
+    <string name="install">Install</string>
+    <string name="later">Later</string>
+    <string name="cancel">Cancel</string>
+    <string name="downloading_update">Downloading update…</string>
+    <string name="download_complete">Download Complete</string>
+    <string name="ready_to_install">Tap Install to update the app.</string>
+    <string name="installing_update">Opening installer…</string>
+    <string name="update_error">Update Failed</string>
+    <string name="grant_permission">Grant Permission</string>
+    <string name="install_permission_required">Permission to install apps is required. Tap the button to open settings.</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="update_notifications">Enable update notifications</string>
+    <string name="updater">Updater</string>
+    <string name="check_for_updates_now">Check now</string>
+    <string name="up_to_date">You\'re up to date!</string>
 </resources>

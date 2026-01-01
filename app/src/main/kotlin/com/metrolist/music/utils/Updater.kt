@@ -6,24 +6,33 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import org.json.JSONObject
 
+import com.metrolist.music.utils.ReleaseInfo
+
 object Updater {
     private val client = HttpClient()
     var lastCheckTime = -1L
         private set
 
     suspend fun getLatestVersionName(): Result<String> =
+        getLatestReleaseInfo().map { it.versionName }
+
+    suspend fun getLatestReleaseInfo(): Result<ReleaseInfo> =
         runCatching {
             val response =
-                client.get("https://api.github.com/repos/mostafaalagamy/Metrolist/releases/latest")
+                client.get("https://api.github.com/repos/liraz747/Metrolist/releases/latest")
                     .bodyAsText()
             val json = JSONObject(response)
             val versionName = json.getString("name")
+            val changelog = json.optString("body", "")
             lastCheckTime = System.currentTimeMillis()
-            versionName
+            
+            val downloadUrl = getLatestDownloadUrl()
+            
+            ReleaseInfo(versionName, changelog, downloadUrl)
         }
 
     fun getLatestDownloadUrl(): String {
-        val baseUrl = "https://github.com/mostafaalagamy/Metrolist/releases/latest/download/"
+        val baseUrl = "https://github.com/liraz747/Metrolist/releases/latest/download/"
         val architecture = BuildConfig.ARCHITECTURE
         return if (architecture == "universal") {
             baseUrl + "Metrolist.apk"
